@@ -1,0 +1,236 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width,initial-scale=1" />
+<title>PowerFit Chess - Overlay todo en HTML</title>
+<style>
+  :root{
+    --bg1:#071232;
+    --bg2:#073053;
+    --accent:#0ea5e9;
+    --panel: rgba(255,255,255,0.04);
+    --white:#ffffff;
+  }
+  html,body{height:100%;margin:0;background:var(--bg1);font-family:Segoe UI, Roboto, Arial, sans-serif;color:var(--white);}
+  .stage{width:1280px;height:720px;margin:12px auto;position:relative;border-radius:6px;overflow:hidden;background:linear-gradient(135deg,var(--bg1),var(--bg2));box-shadow:0 10px 30px rgba(0,0,0,0.6);}
+  /* Left: tablero */
+  .left { position:absolute; left:16px; top:16px; width:740px; height:688px; background:var(--panel); border-radius:8px; padding:6px; box-sizing:border-box; display:flex; align-items:center; justify-content:center; }
+  .board-iframe { width:100%; height:100%; border:0; border-radius:6px; background:#fff; }
+  /* Right: cámara + info */
+  .right { position:absolute; right:16px; top:16px; width:504px; height:688px; display:flex; flex-direction:column; gap:12px; align-items:center; box-sizing:border-box; padding:6px; }
+  .cam { width:440px; height:300px; background:rgba(0,0,0,0.55); border-radius:8px; overflow:hidden; display:flex; align-items:center; justify-content:center; position:relative; box-shadow:0 6px 18px rgba(0,0,0,0.6); }
+  video#webcam { width:100%; height:100%; object-fit:cover; background:#000; }
+  .cam .label { position:absolute; left:10px; top:10px; background:rgba(0,0,0,0.35); padding:6px 8px; border-radius:6px; font-weight:700; font-size:13px; }
+  .info { width:440px; background:rgba(255,255,255,0.03); border-radius:8px; padding:10px; box-sizing:border-box; display:flex; flex-direction:column; gap:8px; }
+  .brand { display:flex; gap:10px; align-items:center; }
+  .brand img { height:56px; width:auto; border-radius:6px; background:#222; padding:3px; }
+  .title { font-size:18px; font-weight:800; }
+  .subtitle { font-size:13px; color:rgba(255,255,255,0.75); }
+  .socials { display:flex; flex-direction:column; gap:6px; margin-top:6px; }
+  .socials a { display:flex; align-items:center; gap:10px; padding:8px 10px; background:rgba(255,255,255,0.02); border-radius:6px; color:var(--white); text-decoration:none; font-weight:700; }
+  .controls { display:flex; gap:8px; margin-top:6px; flex-wrap:wrap; }
+  .btn { padding:10px 12px; border-radius:8px; border:0; cursor:pointer; font-weight:800; }
+  .btn.rec { background:#e74c3c; color:#fff; }
+  .btn.stop { background:#2ecc71; color:#032; }
+  .btn.gray { background:rgba(255,255,255,0.06); color:var(--white); }
+  .hint { font-size:13px; color:rgba(255,255,255,0.6); margin-top:6px; }
+  .timer { font-weight:900; font-size:14px; color:var(--accent); }
+  .footer { position:absolute; left:22px; bottom:18px; color:rgba(255,255,255,0.25); font-size:12px; }
+  /* responsive small */
+  @media(max-width:1320px){
+    .stage{transform:scale(0.95); transform-origin:top center;}
+  }
+</style>
+</head>
+<body>
+<div class="stage" id="stage">
+  <div class="left">
+    <!-- Lichess embed iframe (usuario puede reemplazar la URL por su estudio o tablero público) -->
+    <!-- Ejemplo de estudio público: https://lichess.org/study/ID/embed -->
+    <!-- Si Lichess bloquea embed, puedes usar "window capture" en el navegador o abrir la URL en una nueva pestaña y compartirla. -->
+    <iframe id="lichessBoard" class="board-iframe" src="https://lichess.org/embed/analysis/standard" allowfullscreen></iframe>
+  </div>
+
+  <div class="right">
+    <div class="cam" id="camBox">
+      <div class="label">Tu cámara</div>
+      <video id="webcam" autoplay muted playsinline></video>
+    </div>
+
+    <div class="info">
+      <div class="brand">
+        <img src="/mnt/data/1053A072-9D59-41F7-BE1E-10287424CFB4.jpeg" alt="logo">
+        <div>
+          <div class="title" id="coachName">Coach Carlos Orellana</div>
+          <div class="subtitle" id="sessionTitle">Clase: Aperturas — Tema: Siciliana</div>
+        </div>
+      </div>
+
+      <div class="socials">
+        <a href="#" onclick="openLink('https://www.instagram.com/tuusuario')">📸 Instagram · @tuusuario</a>
+        <a href="#" onclick="openLink('https://www.youtube.com/@tuCanal')">▶️ YouTube · Tu Canal</a>
+        <a href="#" onclick="openLink('https://wa.me/521XXXXXXXXXX')">💬 WhatsApp · +52 ...</a>
+      </div>
+
+      <div class="controls">
+        <button class="btn rec" id="startScreenRec">● Grabar Pantalla (recomendado)</button>
+        <button class="btn stop" id="stopRec" disabled>■ Detener</button>
+        <button class="btn gray" id="startCamRec">● Grabar Solo Cámara</button>
+        <button class="btn gray" id="downloadRec" disabled>⬇️ Descargar</button>
+      </div>
+
+      <div class="hint">⏱ <span class="timer" id="recTimer">00:00:00</span> — Cuando pulses "Grabar Pantalla" selecciona **esta pestaña** en la ventana de compartir.</div>
+      <div style="display:flex;gap:8px; margin-top:6px;">
+        <input type="text" id="lichessUrl" placeholder="Pegar URL de Lichess (embed o estudio)" style="flex:1;padding:8px;border-radius:6px;border:0;background:rgba(255,255,255,0.02);color:var(--white)">
+        <button class="btn gray" id="loadBoard">Cargar</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="footer">PowerFit Chess · Clase grabada localmente</div>
+</div>
+
+<script>
+/* ===== Cámara (getUserMedia) ===== */
+const video = document.getElementById('webcam');
+async function startWebcam(){
+  try {
+    const stream = await navigator.mediaDevices.getUserMedia({video:{width:1280,height:720}, audio:true});
+    // show only the video track (muted to avoid echo); audio track kept for camera-only recordings
+    video.srcObject = stream;
+    window._webcamStream = stream;
+  } catch(err){
+    alert('No se pudo acceder a la cámara. Revisa permisos: ' + err.message);
+  }
+}
+startWebcam();
+
+/* ===== Abrir enlaces en nueva pestaña ===== */
+function openLink(url){
+  window.open(url,'_blank');
+}
+
+/* ===== Cargar URL de Lichess proporcionada por usuario ===== */
+document.getElementById('loadBoard').addEventListener('click', ()=>{
+  const url = document.getElementById('lichessUrl').value.trim();
+  if(!url) return alert('Pega la URL del estudio o tablero de Lichess (embed o analysis).');
+  // If user provides a normal lichess URL, try to convert to embed/analysis if possible
+  let final = url;
+  if(url.includes('lichess.org') && !url.includes('/embed')) {
+    if(url.includes('/study/')) {
+      // convert /study/ID to embed
+      final = url.replace('lichess.org','lichess.org') + '/embed';
+    } else {
+      // open the URL directly (analysis or game)
+      final = url;
+    }
+  }
+  document.getElementById('lichessBoard').src = final;
+});
+
+/* ===== Grabación =====
+Two modes:
+- Screen recording (recommended): uses getDisplayMedia to capture the current tab/window (user must select this tab).
+- Camera-only recording: records webcam stream (useful if embed cannot be captured).
+*/
+let recorder, recordedChunks = [], recStartTime = 0, timerInterval = null;
+
+function updateTimer(){
+  const s = Math.floor((Date.now() - recStartTime)/1000);
+  const hh = String(Math.floor(s/3600)).padStart(2,'0');
+  const mm = String(Math.floor((s%3600)/60)).padStart(2,'0');
+  const ss = String(s%60).padStart(2,'0');
+  document.getElementById('recTimer').textContent = `${hh}:${mm}:${ss}`;
+}
+
+document.getElementById('startScreenRec').addEventListener('click', async ()=>{
+  // ask for screen (tab) capture
+  try {
+    const displayStream = await navigator.mediaDevices.getDisplayMedia({video:true, audio:true});
+    // Optional: mix webcam audio into the recorded stream
+    // If webcam has audio track, we can add it to displayStream
+    try {
+      const webcam = window._webcamStream;
+      if(webcam) {
+        const audioTracks = webcam.getAudioTracks();
+        if(audioTracks.length) {
+          audioTracks.forEach(t => displayStream.addTrack(t));
+        }
+      }
+    } catch(e){ console.warn('No se añadió audio de la cámara: ', e);}
+
+    startMediaRecorder(displayStream);
+  } catch(err){
+    alert('No se pudo iniciar la grabación de pantalla: ' + err.message + '\\nNota: selecciona esta pestaña en la ventana de compartir.');
+  }
+});
+
+document.getElementById('startCamRec').addEventListener('click', async ()=>{
+  const webcam = window._webcamStream;
+  if(!webcam) return alert('No hay cámara activa.');
+  // create a new MediaStream with webcam's tracks
+  const camStream = new MediaStream();
+  webcam.getVideoTracks().forEach(t => camStream.addTrack(t));
+  webcam.getAudioTracks().forEach(t => camStream.addTrack(t));
+  startMediaRecorder(camStream);
+});
+
+function startMediaRecorder(stream){
+  recordedChunks = [];
+  recorder = new MediaRecorder(stream, {mimeType: 'video/webm;codecs=vp9,opus'});
+  recorder.ondataavailable = e => { if(e.data && e.data.size) recordedChunks.push(e.data); };
+  recorder.onstop = () => {
+    // create blob and enable download
+    const blob = new Blob(recordedChunks, {type:'video/webm'});
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.style.display='none';
+    a.href = url;
+    const now = new Date();
+    const filename = 'Clase_' + now.toISOString().replace(/[:.]/g,'-') + '.webm';
+    a.download = filename;
+    document.getElementById('downloadRec').disabled = false;
+    document.getElementById('downloadRec').onclick = ()=>{ a.click(); };
+    // also auto-open link
+    console.log('Grabación lista: ', filename);
+  };
+  recorder.start(1000); // emit data every second
+  recStartTime = Date.now();
+  timerInterval = setInterval(updateTimer, 500);
+  document.getElementById('stopRec').disabled = false;
+  document.getElementById('startScreenRec').disabled = true;
+  document.getElementById('startCamRec').disabled = true;
+  document.getElementById('downloadRec').disabled = true;
+}
+
+document.getElementById('stopRec').addEventListener('click', ()=>{
+  if(recorder && recorder.state !== 'inactive') {
+    recorder.stop();
+  }
+  // stop timer and any live tracks on the recorder's stream if getDisplayMedia (so user returns control)
+  clearInterval(timerInterval);
+  document.getElementById('recTimer').textContent = '00:00:00';
+  document.getElementById('stopRec').disabled = true;
+  document.getElementById('startScreenRec').disabled = false;
+  document.getElementById('startCamRec').disabled = false;
+});
+
+/* ===== Notas sobre permisos y compatibilidad =====
+ - Para grabar la pestaña/iframe con getDisplayMedia, el usuario debe seleccionar esta pestaña/ventana cuando el navegador pregunte qué compartir.
+ - Algunos navegadores no permiten capturar audio del sistema o mezclar pistas; por eso intentamos incluir el audio de la webcam si está disponible.
+ - El archivo se descarga en formato WebM. Puedes convertir a MP4 con herramientas externas si lo necesitas.
+*/
+
+/* ===== Opcional: permitir editar nombre/tema en pantalla ===== */
+document.getElementById('coachName').addEventListener('click', ()=>{
+  const n = prompt('Nombre (se mostrará en el overlay):', document.getElementById('coachName').textContent);
+  if(n) document.getElementById('coachName').textContent = n;
+});
+document.getElementById('sessionTitle').addEventListener('click', ()=>{
+  const s = prompt('Título de la sesión:', document.getElementById('sessionTitle').textContent);
+  if(s) document.getElementById('sessionTitle').textContent = s;
+});
+</script>
+</body>
+</html>
